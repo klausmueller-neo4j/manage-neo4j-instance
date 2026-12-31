@@ -40,7 +40,7 @@ def pause_instance(access_token, dbid):
         print(error_response)
         response.raise_for_status()
 
-def resume_instance(access_token, dbid):
+def resume_instance(access_token, dbid, name):
     response = requests.post(
         f"https://api.neo4j.io/v1/instances/{dbid}/resume",
         headers={
@@ -56,7 +56,7 @@ def resume_instance(access_token, dbid):
         if "errors" in error_response:
             for error in error_response["errors"]:
                 if error.get("reason") == "db-not-running":
-                    print(f"Database {dbid} is not running. Skipping...")
+                    print(f"Database {name} is not running. Skipping...")
                     return
         response.raise_for_status()
     else:
@@ -83,7 +83,7 @@ def main(action):
             if action == 'stop':
                 pause_instance(access_token, dbid)
             elif action == 'start':
-                resume_instance(access_token, dbid)
+                resume_instance(access_token, dbid, instance['name'])
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
