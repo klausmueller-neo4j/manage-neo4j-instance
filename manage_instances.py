@@ -14,43 +14,53 @@ def get_access_token(user, pwd):
     return response.json()['access_token']
 
 def get_instances(access_token, tenant_id):
-    response = requests.get(
-        f"https://api.neo4j.io/v1/instances?tenantId={tenant_id}",
-        headers={
-            "Authorization": f"Bearer {access_token}",
-            'Content-Type': 'application/json'
-        }
-    )
-    response.raise_for_status()
+    try:
+        response = requests.get(
+            f"https://api.neo4j.io/v1/instances?tenantId={tenant_id}",
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                'Content-Type': 'application/json'
+            }
+        )
+    except requests.RequestException as e:
+        # requests errors include the URL, which contains the tenant ID
+        raise RuntimeError(f"Failed to list instances: {type(e).__name__}") from None
+    if not response.ok:
+        # Used instead of raise_for_status(), whose message includes the URL with the tenant ID
+        raise RuntimeError(f"Failed to list instances: HTTP {response.status_code}")
     return response.json()['data']
 
-def pause_instance(access_token, dbid):
-    response = requests.post(
-        f"https://api.neo4j.io/v1/instances/{dbid}/pause",
-        headers={
-            "Authorization": f"Bearer {access_token}",
-            'Content-Type': 'application/json'
-        },
-        json={}
-    )
-    if response.status_code == 200:
-        print(f"Paused instance {dbid}")
+def post_instance_action(access_token, dbid, name, action, **kwargs):
+    try:
+        return requests.post(
+            f"https://api.neo4j.io/v1/instances/{dbid}/{action}",
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                'Content-Type': 'application/json'
+            },
+            **kwargs
+        )
+    except requests.RequestException as e:
+        # requests errors include the URL, which contains the dbid
+        raise RuntimeError(f"Failed to {action} instance {name}: {type(e).__name__}") from None
+
+def raise_action_error(response, name, action):
+    # Used instead of raise_for_status(), whose message includes the URL with the dbid
+    raise RuntimeError(f"Failed to {action} instance {name}: HTTP {response.status_code}")
+
+def pause_instance(access_token, dbid, name):
+    response = post_instance_action(access_token, dbid, name, "pause", json={})
+    if response.ok:
+        print(f"Paused instance {name}")
     else:
-        error_response = response.json()
-        print(error_response)
-        response.raise_for_status()
+        print(response.text.replace(dbid, name))
+        raise_action_error(response, name, "pause")
 
 def resume_instance(access_token, dbid, name):
-    response = requests.post(
-        f"https://api.neo4j.io/v1/instances/{dbid}/resume",
-        headers={
-            "Authorization": f"Bearer {access_token}",
-            'Content-Type': 'application/json'
-        }
-    )
-    
-    if response.status_code == 200:
-        print(f"Resumed instance {dbid}")
+    response = post_instance_action(access_token, dbid, name, "resume")
+
+    if response.ok:
+        print(f"Resumed instance {name}")
     elif response.status_code == 400:
         error_response = response.json()
         if "errors" in error_response:
@@ -58,9 +68,9 @@ def resume_instance(access_token, dbid, name):
                 if error.get("reason") == "db-not-running":
                     print(f"Database {name} is not running. Skipping...")
                     return
-        response.raise_for_status()
+        raise_action_error(response, name, "resume")
     else:
-        response.raise_for_status()
+        raise_action_error(response, name, "resume")
 
 def main(action):
     user = os.getenv('CLIENT_ID')
@@ -81,7 +91,7 @@ def main(action):
         if instance['name'] in instance_names_to_manage:
             dbid = instance['id']
             if action == 'stop':
-                pause_instance(access_token, dbid)
+                pause_instance(access_token, dbid, instance['name'])
             elif action == 'start':
                 resume_instance(access_token, dbid, instance['name'])
 
