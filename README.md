@@ -2,6 +2,8 @@
 
 Automate the **start** and **stop** of Neo4j Aura instances containing a specific keyword in their names using GitHub Actions.
 
+Read the full guide on [Automate start and stop of Neo4j AuraDB instances using GitHub Actions](https://neo4j.com/blog/developer/automate-start-stop-auradb-instances/)
+
 ## Features
 
 - **Automated Scheduling**: 
@@ -33,7 +35,7 @@ To securely provide your API credentials to the workflows, add the following sec
 3. In the left sidebar, select **Secrets and variables** > **Actions**.
 4. Click **New repository secret** and add each secret (`CLIENT_ID`, `CLIENT_PWD`, `TENANT_ID`,`INSTANCE_NAMES_COMMA`).
 
-_For detailed instructions on creating API credentials, refer to [Neo4j Aura API Authentication](https://neo4j.com/docs/aura/platform/api/authentication/#_creating_credentials)._
+_For detailed instructions on creating API credentials, refer to [Neo4j Aura API Authentication](https://neo4j.com/docs/aura/api/authentication/#_creating_credentials)._
 
 ### 2. Workflow Files
 
